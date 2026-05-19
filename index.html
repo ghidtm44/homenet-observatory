@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Homenet Observatory — a weekend network platform on a Raspberry Pi</title>
+<meta name="description" content="A 17-container observability + security platform built on a Raspberry Pi 5 over one weekend. Pi-hole, Grafana, Prometheus, Loki, custom dashboard, vuln scanner, threat-intel, hardened tailnet — all educational by design." />
+<meta name="theme-color" content="#0b0d12" />
+<meta property="og:title" content="Homenet Observatory" />
+<meta property="og:description" content="From consumer router to a real network platform — in one weekend, on one Raspberry Pi." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text x='4' y='50' font-size='52'>🥧</text></svg>" />
+<style>
+  :root{
+    --bg:#0b0d12;
+    --bg-elev:#11141b;
+    --bg-elev-2:#161a23;
+    --line:#222836;
+    --line-soft:#1a1f2a;
+    --fg:#e6e9ef;
+    --fg-dim:#9ba3b3;
+    --fg-mute:#6a7384;
+    --accent:#7cc4ff;
+    --accent-2:#b694ff;
+    --good:#5ce6a8;
+    --warn:#ffd479;
+    --bad:#ff8a8a;
+    --grad-1:linear-gradient(135deg,#7cc4ff 0%,#b694ff 50%,#ff8ad1 100%);
+    --grad-2:linear-gradient(135deg,#5ce6a8 0%,#7cc4ff 100%);
+    --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 30px 60px -30px rgba(0,0,0,.6);
+    --r-sm:8px; --r-md:14px; --r-lg:22px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;
+    font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent;transition:border-color .15s}
+  a:hover{border-color:var(--accent)}
+  code,kbd,pre{font-family:"SF Mono","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px}
+  code{background:#1a1f2a;padding:1px 6px;border-radius:5px;color:#cfd5e2;border:1px solid #232938}
+  pre{background:var(--bg-elev);border:1px solid var(--line);padding:16px 18px;border-radius:var(--r-md);overflow-x:auto}
+  hr{border:0;border-top:1px solid var(--line);margin:48px 0}
+
+  /* layout */
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  header.site{position:sticky;top:0;z-index:30;
+    backdrop-filter:saturate(140%) blur(14px);
+    -webkit-backdrop-filter:saturate(140%) blur(14px);
+    background:rgba(11,13,18,.72);border-bottom:1px solid var(--line-soft)}
+  header.site .row{display:flex;align-items:center;justify-content:space-between;height:56px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+  .brand .pin{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border-radius:8px;background:var(--bg-elev-2);border:1px solid var(--line)}
+  nav.toc a{color:var(--fg-dim);font-size:13px;margin-left:18px;border:0}
+  nav.toc a:hover{color:var(--fg)}
+  @media (max-width:720px){nav.toc{display:none}}
+
+  /* hero */
+  .hero{padding:96px 0 72px;position:relative;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:-200px -100px auto auto;width:700px;height:700px;
+    background:radial-gradient(closest-side, rgba(124,196,255,.12), transparent 70%);
+    pointer-events:none;filter:blur(30px)}
+  .hero::after{content:"";position:absolute;inset:auto auto -300px -200px;width:700px;height:700px;
+    background:radial-gradient(closest-side, rgba(182,148,255,.10), transparent 70%);
+    pointer-events:none;filter:blur(30px)}
+  .eyebrow{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-mute);
+    padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-elev)}
+  h1{font-size:clamp(40px,6.4vw,72px);line-height:1.04;letter-spacing:-.02em;margin:18px 0 18px;font-weight:700}
+  h1 .grad{background:var(--grad-1);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{font-size:clamp(17px,2vw,21px);color:var(--fg-dim);max-width:720px;margin:0 0 28px}
+  .meta-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg-dim);
+    border:1px solid var(--line);background:var(--bg-elev);padding:6px 10px;border-radius:999px}
+  .chip b{color:var(--fg);font-weight:600}
+
+  /* stat strip */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:48px}
+  @media (max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md);padding:18px 18px;
+    box-shadow:var(--shadow)}
+  .stat .n{font-size:28px;font-weight:700;letter-spacing:-.01em;background:var(--grad-1);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat .l{color:var(--fg-dim);font-size:13px;margin-top:2px}
+
+  /* sections */
+  section{padding:64px 0;border-top:1px solid var(--line-soft)}
+  section:first-of-type{border-top:0}
+  h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  h2 .num{display:inline-block;font-size:13px;font-weight:600;color:var(--fg-mute);letter-spacing:.06em;text-transform:uppercase;margin-right:10px;vertical-align:middle}
+  h3{font-size:18px;margin:28px 0 8px;letter-spacing:-.005em}
+  .lede{color:var(--fg-dim);max-width:760px;margin:0 0 28px;font-size:17px}
+
+  /* before/after */
+  .ba{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  @media (max-width:720px){.ba{grid-template-columns:1fr}}
+  .card{background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md);padding:22px;box-shadow:var(--shadow)}
+  .card h4{margin:0 0 10px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-mute)}
+  .card.before h4{color:var(--bad)}
+  .card.after h4{color:var(--good)}
+  .card ul{margin:0;padding-left:20px}
+  .card li{margin:6px 0;color:var(--fg-dim)}
+  .card.after li{color:var(--fg)}
+
+  /* feature grid */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  .feat{background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md);padding:18px;box-shadow:var(--shadow)}
+  .feat .ic{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--bg-elev-2);border:1px solid var(--line);font-size:18px;margin-bottom:10px}
+  .feat h4{margin:0 0 6px;font-size:15px;letter-spacing:-.005em}
+  .feat p{margin:0;color:var(--fg-dim);font-size:14px}
+
+  /* mermaid container */
+  .diagram{background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md);padding:22px;
+    overflow:auto;box-shadow:var(--shadow)}
+  .diagram .mermaid{display:flex;justify-content:center;min-width:600px}
+  .diagram svg{max-width:100%}
+
+  /* container table */
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  th{color:var(--fg-mute);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  td:first-child code{color:var(--accent)}
+
+  /* phase timeline */
+  .phases{position:relative;padding-left:28px;margin-top:24px}
+  .phases::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--accent),var(--accent-2),transparent)}
+  .phase{position:relative;margin:0 0 22px;padding:14px 18px;background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--r-md)}
+  .phase::before{content:"";position:absolute;left:-25px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(124,196,255,.18)}
+  .phase.shipped::before{background:var(--good);box-shadow:0 0 0 4px rgba(92,230,168,.18)}
+  .phase.parked::before{background:var(--fg-mute);box-shadow:0 0 0 4px rgba(154,164,180,.12)}
+  .phase h4{margin:0 0 4px;font-size:15px}
+  .phase .when{color:var(--fg-mute);font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
+  .phase p{margin:6px 0 0;color:var(--fg-dim);font-size:14px}
+  .badge{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--fg-mute);margin-left:6px}
+  .badge.ok{color:var(--good);border-color:rgba(92,230,168,.3)}
+  .badge.parked{color:var(--fg-mute)}
+
+  /* learning tracks */
+  .tracks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+  @media (max-width:900px){.tracks{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:560px){.tracks{grid-template-columns:1fr}}
+  .track{padding:18px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--bg-elev);box-shadow:var(--shadow)}
+  .track .tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-mute)}
+  .track h4{margin:6px 0 6px;font-size:18px;letter-spacing:-.01em}
+  .track p{margin:0;color:var(--fg-dim);font-size:14px}
+  .track.shape{border-top:2px solid #7cc4ff}
+  .track.talk{border-top:2px solid #b694ff}
+  .track.expose{border-top:2px solid #ff8a8a}
+  .track.health{border-top:2px solid #5ce6a8}
+
+  /* lessons */
+  .lesson{display:grid;grid-template-columns:120px 1fr;gap:18px;padding:18px 0;border-top:1px solid var(--line-soft)}
+  .lesson:first-of-type{border-top:0}
+  .lesson .label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-mute);padding-top:2px}
+  .lesson h4{margin:0 0 6px;font-size:16px}
+  .lesson p{margin:0;color:var(--fg-dim);font-size:14.5px}
+
+  /* footer */
+  footer{padding:48px 0;color:var(--fg-mute);font-size:13px;border-top:1px solid var(--line-soft);text-align:center}
+  footer a{color:var(--fg-dim)}
+
+  .pill{display:inline-block;background:var(--bg-elev);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--fg-dim);margin-right:6px;margin-bottom:6px}
+
+  /* callout */
+  .callout{background:linear-gradient(180deg,rgba(124,196,255,.06),rgba(124,196,255,0));border:1px solid rgba(124,196,255,.22);border-radius:var(--r-md);padding:18px 22px;margin:18px 0}
+  .callout strong{color:var(--accent)}
+  .callout-warn{background:linear-gradient(180deg,rgba(255,212,121,.06),rgba(255,212,121,0));border-color:rgba(255,212,121,.22)}
+  .callout-warn strong{color:var(--warn)}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap row">
+    <div class="brand"><span class="pin">🥧</span> Homenet Observatory</div>
+    <nav class="toc">
+      <a href="#what">What</a>
+      <a href="#why">Why</a>
+      <a href="#arch">Architecture</a>
+      <a href="#phases">Phases</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#lessons">Lessons</a>
+      <a href="#next">What's next</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <section class="hero">
+    <span class="eyebrow">Built in one weekend · single Raspberry Pi · ~17 containers</span>
+    <h1>From consumer router to <span class="grad">a real network platform</span>.</h1>
+    <p class="sub">A multi-phase home-network observability and security stack that turns a chaotic mesh-Wi-Fi household into something an actual network admin would recognize — DNS visibility, vulnerability scanning, threat intelligence, uptime monitoring, time-series metrics, logs, alerts, and a custom dashboard designed to <em>teach you network management while you use it</em>.</p>
+    <div class="meta-row">
+      <span class="chip">📅 <b>Built</b>&nbsp;2026-05-18 → 2026-05-19</span>
+      <span class="chip">🥧 <b>Host</b>&nbsp;Raspberry Pi 5 (8 GB)</span>
+      <span class="chip">📦 <b>Stack</b>&nbsp;Docker Compose</span>
+      <span class="chip">🔒 <b>Access</b>&nbsp;Tailnet-only, default-deny ACL</span>
+      <span class="chip">📚 <b>Style</b>&nbsp;Educational by design</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="n">~17</div><div class="l">Containers, all healthy</div></div>
+      <div class="stat"><div class="n">~60</div><div class="l">Devices inventoried, refreshed every 60s</div></div>
+      <div class="stat"><div class="n">100k+</div><div class="l">CVEs in queryable catalog</div></div>
+      <div class="stat"><div class="n">15</div><div class="l">Active uptime monitors</div></div>
+    </div>
+  </section>
+
+  <!-- WHAT -->
+  <section id="what">
+    <h2><span class="num">01</span>What it actually is</h2>
+    <p class="lede">A single-host, container-orchestrated observability and security stack for a household network. Designed around three premises: (1) <strong>visibility before optimization</strong>, (2) <strong>privacy by default</strong> — nothing leaves the house except what has to, and (3) <strong>educational dashboards</strong> over flashy ones, because the operator is learning network admin alongside running it.</p>
+
+    <div class="ba">
+      <div class="card before">
+        <h4>Before</h4>
+        <ul>
+          <li>Consumer mesh router with no admin API, no SSH, locked-down firmware</li>
+          <li>60+ devices on the network, no inventory, no idea which were which</li>
+          <li>No adblocking, no threat intel, no audit trail</li>
+          <li>"Is it the internet, or is it me?" — unanswerable</li>
+          <li>Standalone Home Assistant + a Mac mini, no shared visibility plane</li>
+        </ul>
+      </div>
+      <div class="card after">
+        <h4>After</h4>
+        <ul>
+          <li>Network-wide adblocking via Pi-hole + a recursive resolver (no upstream leak)</li>
+          <li>Full device inventory polled every 60s, persisted in Postgres</li>
+          <li>Weekly nmap sweep cross-referenced against 100k+ CVEs from NIST NVD</li>
+          <li>Daily DNS threat-intel sync (URLhaus + OpenPhish + dnstwist)</li>
+          <li>Time-series metrics (Prometheus, 30-day) + logs (Loki, 14-day)</li>
+          <li>A custom dashboard with seven learning-focused pages, plus a mobile PWA</li>
+          <li>Hardened, tag-based, default-deny tailnet ACL — the network has structure now</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- WHY -->
+  <section id="why">
+    <h2><span class="num">02</span>Why this matters</h2>
+    <p class="lede">It's the level of visibility a small business pays a managed-services provider <strong>~$500/month</strong> for. Built for the cost of a Pi and a few weekends.</p>
+
+    <div class="grid">
+      <div class="feat"><div class="ic">🛡️</div><h4>Real adblocking, network-wide</h4><p>Every device — including the ones with no settings panel — gets ad/tracker domains sinkholed at the DNS layer. No app, no per-device config.</p></div>
+      <div class="feat"><div class="ic">📊</div><h4>You can finally answer "what's that?"</h4><p>Click any unfamiliar device on the dashboard. See its vendor, hostname, current IP, what SSID it's on, what DNS it's been hitting, what ports it has open, whether any of those have known CVEs.</p></div>
+      <div class="feat"><div class="ic">🚨</div><h4>Threat intel without a SaaS</h4><p>URLhaus + OpenPhish feed sync runs daily on the Pi. If a household device queries a known-bad domain, you'll see it in the security dashboard the next polling cycle.</p></div>
+      <div class="feat"><div class="ic">📡</div><h4>"Is it me, or is it them?"</h4><p>Dedicated uptime monitors for the services your day depends on (cloud auth, code-hosting, AI APIs, work tooling) — color-coded, separate from "is your own LAN healthy?"</p></div>
+      <div class="feat"><div class="ic">🔒</div><h4>Privacy by default</h4><p>All metrics, logs, and CVE matching happen on the Pi. The only outbound calls are recursive DNS, NIST NVD sync, threat-feed downloads, and tailnet heartbeats. No third-party SaaS sees your traffic.</p></div>
+      <div class="feat"><div class="ic">📚</div><h4>It teaches as you use it</h4><p>Every dashboard panel has a "Why this matters" caption + a "what to do if this looks weird" hover. After two weeks of casual use, you've absorbed concepts that take a CCNA module to teach formally.</p></div>
+    </div>
+
+    <div class="callout">
+      <strong>Design preference (load-bearing):</strong> the operator is new to network management and explicitly asked for an <em>educational</em> dashboard, not a flashy one. Every panel ships with plain-English captions, jargon-defined-inline, and concrete good/bad examples. This shaped the whole UI: hero visual + ~150-word "why this matters" caption + 3–4 supporting small panels per page.
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section id="arch">
+    <h2><span class="num">03</span>Architecture at a glance</h2>
+    <p class="lede">A single Pi runs the entire stack. Everything reaches it via the tailnet over auto-renewing HTTPS. No public exposure, no port-forwards on the router, no third-party identity provider.</p>
+
+    <div class="diagram">
+      <pre class="mermaid">
+graph TB
+    subgraph wan["🌍 Internet"]
+        ISP[ISP / WAN]
+    end
+
+    subgraph router["📡 Mesh router (DHCP + Wi-Fi)"]
+        DHCP[DHCP server]
+        WIFI[2.4 / 5 / 6 GHz]
+    end
+
+    subgraph pi["🥧 Raspberry Pi 5 — observatory host"]
+        subgraph dns_chain["DNS chain"]
+            PIHOLE[Pi-hole v6<br/>adblock + per-query log]
+            UNBOUND[Unbound<br/>recursive resolver]
+        end
+        subgraph collectors["Collectors (Python)"]
+            ORBI_COL[device collector<br/>SOAP → router every 60s]
+            VULN[vuln scanner<br/>nmap + NVD CVE sync]
+            THREAT[DNS threat-intel<br/>URLhaus + OpenPhish + dnstwist]
+            PEXP[Pi-hole exporter]
+        end
+        subgraph storage["Storage"]
+            POSTGRES[(Postgres<br/>devices · CVEs · findings)]
+            PROMETHEUS[(Prometheus<br/>30-day metrics)]
+            LOKI[(Loki<br/>14-day logs)]
+        end
+        subgraph viz["Visualization"]
+            DASHBOARD[Custom SPA<br/>Express + React<br/>7 learning pages + mobile PWA]
+            GRAFANA[Grafana<br/>4 dashboards + alerts]
+            KUMA[Uptime Kuma<br/>15 monitors]
+        end
+        subgraph access["Access plane"]
+            CADDY[Caddy reverse proxy<br/>HTTPS + sub-paths]
+            TS[Tailscale<br/>tag-based ACL]
+            CERTS[cert renewer<br/>every 12h]
+        end
+        subgraph host_metrics["Host metrics"]
+            NODE[node_exporter]
+            CADVISOR[cAdvisor]
+            PROMTAIL[Promtail]
+        end
+        BACKUP[backup + integrity-check]
+    end
+
+    subgraph clients["Tailnet clients"]
+        PHONE[📱 phone]
+        MBP[💻 personal Mac]
+        HOMEASSIST[🥧 Home Assistant Pi]
+        MINI[🍎 Mac mini]
+    end
+
+    ISP --> router
+    router -->|Pi-hole as DNS| PIHOLE
+    DHCP -->|leases + DNS option| WIFI
+    PIHOLE --> UNBOUND
+    UNBOUND --> ISP
+    ORBI_COL -->|SOAP HTTPS:443| router
+    VULN -->|nmap| router
+    PEXP --> PIHOLE
+    ORBI_COL --> POSTGRES
+    VULN --> POSTGRES
+    THREAT --> POSTGRES
+    PEXP --> PROMETHEUS
+    PROMETHEUS -.scrape.-> ORBI_COL
+    PROMETHEUS -.scrape.-> VULN
+    PROMETHEUS -.scrape.-> THREAT
+    PROMETHEUS -.scrape.-> KUMA
+    PROMETHEUS -.scrape.-> NODE
+    PROMETHEUS -.scrape.-> CADVISOR
+    PROMTAIL --> LOKI
+    DASHBOARD --> POSTGRES
+    DASHBOARD --> PROMETHEUS
+    GRAFANA --> POSTGRES
+    GRAFANA --> PROMETHEUS
+    GRAFANA --> LOKI
+    KUMA -.probes.-> router
+    KUMA -.probes.-> dns_chain
+    CADDY --> DASHBOARD
+    CADDY --> GRAFANA
+    CADDY --> PIHOLE
+    CERTS -.refresh.-> CADDY
+    TS --> CADDY
+    BACKUP -.encrypts + ships.-> clients
+    PHONE -.tailnet.-> TS
+    MBP -.tailnet.-> TS
+    HOMEASSIST -.tailnet.-> TS
+    MINI -.tailnet.-> TS
+
+    classDef dnsClass fill:#1e3a5f,stroke:#7cc4ff,color:#fff
+    classDef storageClass fill:#3a1e5f,stroke:#b694ff,color:#fff
+    classDef vizClass fill:#1e5f3a,stroke:#5ce6a8,color:#fff
+    classDef collectorClass fill:#5f4a1e,stroke:#ffd479,color:#fff
+    classDef accessClass fill:#5f1e3a,stroke:#ff8ad1,color:#fff
+    class PIHOLE,UNBOUND dnsClass
+    class POSTGRES,PROMETHEUS,LOKI storageClass
+    class DASHBOARD,GRAFANA,KUMA vizClass
+    class ORBI_COL,VULN,THREAT,PEXP collectorClass
+    class CADDY,TS,CERTS accessClass
+      </pre>
+    </div>
+
+    <h3 style="margin-top:36px">The container roster</h3>
+    <table>
+      <thead><tr><th>Container</th><th>Role</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td><code>pihole</code></td><td>LAN-wide DNS + adblock</td><td>Every device's DNS goes through here; ad/tracker domains are sinkholed.</td></tr>
+        <tr><td><code>unbound</code></td><td>Recursive DNS resolver</td><td>Pi-hole's upstream — no leak to public resolvers.</td></tr>
+        <tr><td><code>pihole-exporter</code></td><td>Pi-hole metrics → Prometheus</td><td>Surfaces stats Pi-hole doesn't natively expose.</td></tr>
+        <tr><td><code>postgres</code></td><td>Identity store</td><td>Devices, CVE catalog, threat findings, scan history.</td></tr>
+        <tr><td><code>prometheus</code></td><td>Time-series DB</td><td>30-day retention, scrapes 8 services.</td></tr>
+        <tr><td><code>loki</code></td><td>Log aggregation</td><td>14-day retention, queryable from Grafana.</td></tr>
+        <tr><td><code>promtail</code></td><td>Log shipper</td><td>Tails container + host logs into Loki.</td></tr>
+        <tr><td><code>grafana</code></td><td>4 dashboards + unified alerting</td><td>Overview, Devices, Pi-hole, Security, Stack Health.</td></tr>
+        <tr><td><code>uptime-kuma</code></td><td>Service uptime probes</td><td>15 monitors, headless, results pulled into Prometheus.</td></tr>
+        <tr><td><code>orbi-collector</code></td><td>Custom Python service</td><td>Polls router SOAP API every 60s for device inventory + mesh state.</td></tr>
+        <tr><td><code>vuln-scanner</code></td><td>Weekly nmap + NVD sync</td><td>~100k CVEs ingested, range-aware version matching.</td></tr>
+        <tr><td><code>dns-threatintel</code></td><td>URLhaus / OpenPhish / dnstwist</td><td>Daily threat-feed sync, queries Pi-hole top domains.</td></tr>
+        <tr><td><code>dashboard</code></td><td>SPA + API (Express + React/Vite)</td><td>Seven learning-focused pages + mobile PWA.</td></tr>
+        <tr><td><code>caddy</code></td><td>HTTPS reverse proxy</td><td>Tailnet-only access, sub-path routing, auto certs.</td></tr>
+        <tr><td><code>ts-cert-renewer</code></td><td>Cert refresh sidecar</td><td>Renews tailnet HTTPS certs every 12h.</td></tr>
+        <tr><td><code>node-exporter</code></td><td>Host metrics</td><td>CPU, RAM, disk, NIC for the Pi itself.</td></tr>
+        <tr><td><code>cadvisor</code></td><td>Container metrics</td><td>Per-container resource usage.</td></tr>
+        <tr><td><code>watchtower</code></td><td>Update monitor</td><td>Monitor-only; notifies via webhook for the 9 trusted public images.</td></tr>
+        <tr><td><code>backup</code></td><td>Nightly snapshots + monthly integrity check</td><td>pg_dump + Pi-hole config + Grafana DB; age-encrypted off-host replica.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- PHASES -->
+  <section id="phases">
+    <h2><span class="num">04</span>How it was built — phase by phase</h2>
+    <p class="lede">Each phase landed end-to-end before the next started. Every architectural decision is captured in an ADR. The whole stack can be blown away and rebuilt in ~20 minutes from a single deploy script.</p>
+
+    <div class="phases">
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 0</span> Architecture + ADRs + probe script <span class="badge ok">shipped</span></h4>
+        <p>Master design doc, seven ADRs, and a router-API probe script that validates which scrape paths still work — a precaution because vendor firmware updates have repeatedly broken the SOAP endpoints in the past.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 1.0–1.6</span> Foundation: host prep → DNS cutover → starter dashboards <span class="badge ok">shipped</span></h4>
+        <p>Pi wired with Wi-Fi disabled, Tailscale reauth, Docker Compose foundation, deploy + DNS cutover (network-wide adblocking goes live), router collector polling 60 devices into Postgres every 60s, three Grafana dashboards.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 3.1</span> Tailscale ACL hardening <span class="badge ok">shipped</span></h4>
+        <p>Default-deny ACL with four tags (admin / server / ha / scanner). Admin surfaces bind to localhost; Caddy listens on the tailnet interface only. Funnel disabled by policy.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 3.2</span> Uptime Kuma — headless <span class="badge ok">shipped</span></h4>
+        <p>15 monitors bootstrapped via API, results exported to Prometheus, surfaced in Grafana. UI not exposed. Pattern for sub-path-hostile apps: tsnet sidecar at <code>tailscale/tailscale:v1.86+</code> sharing the network namespace, publishes the app over HTTPS at its own subdomain.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 3.3</span> Vulnerability scanner <span class="badge ok">shipped</span></h4>
+        <p>Weekly nmap sweep + daily NVD CVE 2.0 API sync + matcher. Replaces a dead-end Nessus path (no arm64 image). Range-aware matcher landed during build: <strong>10,573 → 47 host_cve rows</strong> after parsing actual port versions and walking each candidate CVE's <code>versionStart/End</code> ranges. Severity now usable.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 3.4</span> DNS threat intelligence <span class="badge ok">shipped</span></h4>
+        <p>Daily URLhaus + OpenPhish sync, top-domain check, weekly dnstwist over a typosquat watch-list. <strong>55-domain suffix allowlist</strong> kills the false-positive flood (URLhaus catalogs at the domain level, so legit hosts like GitHub trigger constantly without an allowlist).</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 3.5</span> Security dashboard <span class="badge ok">shipped</span></h4>
+        <p>4th Grafana dashboard combining Kuma uptime grid, vulnerability findings, nmap port inventory, threat-intel hits, and dnstwist typosquat candidates.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 4 + 4M</span> Custom dashboard SPA + mobile PWA <span class="badge ok">shipped</span></h4>
+        <p>Express + React/Vite, deployed in a single image. Seven learning-focused pages (Overview, Devices, Guest, Talk, Expose, Health, Cleanup). Mobile PWA bundle separately under <code>/m/</code> with iOS Add-to-Home-Screen wired (manifest, theme color, safe-area insets). Bottom-tab nav: Now / Alerts / Devices / Talk. Per-domain Allow/Block buttons that hit Pi-hole's REST API directly. One-tap acknowledge for vuln + threat findings.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 5</span> Operations hardening <span class="badge ok">shipped</span></h4>
+        <p>Five sub-pieces: (A) <strong>nightly backups</strong> — pg_dump + Pi-hole + Grafana, 14-day daily / 8-week Sunday retention, success-timestamp metric. (B) <strong>Watchtower</strong> in monitor-only mode, label-enabled on 9 trusted public images. (C) <strong>Stack Health dashboard</strong> with backup-freshness panels. (D) A <strong>9-section runbook</strong>. (E) <strong>Unified alerting</strong> in Grafana 11 — provisioned rules + contact points + policies, all webhook-driven.</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 5.F</span> Off-host backup replication <span class="badge ok">shipped</span></h4>
+        <p><code>age</code>-encrypted nightly artifacts rsync to a separate machine, then atomically copied into iCloud — propagates to every Apple device the operator owns. Default-off via env var, opt-in. <em>Gotcha:</em> macOS TCC blocks rsync writes to iCloud Drive by default; manual Full Disk Access grants required for both <code>/usr/bin/rsync</code> and <code>/bin/bash</code> (system TCC.db is SIP-locked, can't be scripted from SSH).</p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 5.G</span> Annual integrity-check <span class="badge ok">shipped</span></h4>
+        <p>Monthly cron restores the newest <code>pg_dump</code> into a unique throwaway DB on the live Postgres, asserts row counts on 8 sentinel tables (devices, IPs, nmap hosts, ports, host_cves, CVEs, DNS findings, WAN snapshots), drops the DB, emits a status metric. <strong>Smoke-tested: PASS in 12 seconds, 69 devices / 100,588 CVEs restored cleanly.</strong></p>
+      </div>
+
+      <div class="phase shipped">
+        <h4><span class="when">Phase 5.H</span> Six more alert rules <span class="badge ok">shipped</span></h4>
+        <p>Backup off-site stale, integrity overdue, integrity failed, DNS rate spike, new-critical-CVE detection, threat-intel finding, Pi-hole gravity stale. Brought the total to 9 provisioned rules. <em>Gotcha:</em> Grafana 11.4 rejects <code>execErrState: NoData</code>; use <code>OK</code>.</p>
+      </div>
+
+      <div class="phase parked">
+        <h4><span class="when">Phase 2</span> Deep packet inspection <span class="badge parked">parked</span></h4>
+        <p>Deferred pending a $50 hardware add (managed switch + USB GbE adapter) for a port-mirror tap. Architecture is already designed to slot it in: ~2 hours of additional work once hardware lands. Future Suricata + Zeek + ntopng activate per-device bandwidth, JA3/JA4 fingerprinting, real geo-IP traffic maps.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+    <h2><span class="num">05</span>The dashboard's four learning tracks</h2>
+    <p class="lede">Each page targets one mental model. Hero visual + ~100–150 word "why this matters" caption + 3–4 supporting panels. Hover any metric for "what to do if this looks weird."</p>
+
+    <div class="tracks">
+      <div class="track shape">
+        <div class="tag">01 · Shape</div>
+        <h4>What's connected to what</h4>
+        <p>Topology hero, mesh Wi-Fi state, device classes, per-SSID grouping. The "what is that thing on my network?" page.</p>
+      </div>
+      <div class="track talk">
+        <div class="tag">02 · Talk</div>
+        <h4>DNS as the lens</h4>
+        <p>Per-domain catalog with friendly descriptions, what your devices "phone home" to, ad/tracker callbacks, per-domain Allow/Block straight to Pi-hole.</p>
+      </div>
+      <div class="track expose">
+        <div class="tag">03 · Expose</div>
+        <h4>Attack surface, in plain English</h4>
+        <p>A 12-rule engine emits action cards (Why / Fix / Evidence) for things like UPnP-on-router, telnet/ftp/SMB exposure, AirPlay scope, IPP printer ports. CVE detail behind an "Advanced" disclosure.</p>
+      </div>
+      <div class="track health">
+        <div class="tag">04 · Health</div>
+        <h4>Is it me, or is it them?</h4>
+        <p>Bandwidth, latency, jitter, uptime. Splits "Your network" (always shown) from "External services I depend on" (collapsed) so an outage at a SaaS doesn't alarm you about your own LAN.</p>
+      </div>
+    </div>
+
+    <p style="color:var(--fg-dim);margin-top:18px">Plus three operational pages — <strong>Overview</strong> (one-glance summary), <strong>Guest</strong> (real-time who's on the guest network, 15s auto-refresh), <strong>Cleanup</strong> (triage worklist for stale or unmanaged devices) — and a separate mobile PWA bundle at <code>/m/</code> with bottom-tab nav and one-tap acknowledge actions.</p>
+
+    <div class="callout">
+      <strong>Design rule:</strong> never ship a panel without context. Don't assume the operator knows what a CVSS score is or why "320 critical CVEs" matters. Define jargon inline the first time it appears, e.g., "<em>RTT (round-trip time, the milliseconds your packets take to reach the gateway and come back)</em>". Show concrete examples in tooltips ("a healthy WAN gateway pings in &lt;5ms on a wired LAN; &gt;50ms suggests Wi-Fi issues or ISP congestion").
+    </div>
+  </section>
+
+  <!-- LESSONS -->
+  <section id="lessons">
+    <h2><span class="num">06</span>Hard-won lessons</h2>
+    <p class="lede">Decisions and gotchas worth carrying forward. None of these were obvious in advance.</p>
+
+    <div class="lesson">
+      <div class="label">Constraint</div>
+      <div>
+        <h4>Consumer-router firmware is hostile to observability</h4>
+        <p>Vendor firmware on the mesh router has no SSH, no SNMP, no SPAN, and no REST. Only HTML scrape + SOAP via <code>pynetgear</code> work, and HTML paths break across firmware updates. Mitigation: a single-source <code>selectors.py</code> for every scrape selector, plus a <code>probe.py</code> script to validate after every firmware update.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Tradeoff</div>
+      <div>
+        <h4>"No new hardware" cost ~5–10% of IoT visibility</h4>
+        <p>Without a port-mirror tap, IoT devices that hard-code public DNS bypass Pi-hole and remain blind spots. Documented in an ADR with the explicit upgrade path: a $50 hardware add reactivates full DPI without redesign. The architecture was designed to slot this in cleanly.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Privacy</div>
+      <div>
+        <h4>Pi-hole alone leaks; pair it with a recursive resolver</h4>
+        <p>Pi-hole's default upstream is <code>1.1.1.1</code>/<code>8.8.8.8</code>, which means every domain you visit gets sent to a third party. Running Unbound as Pi-hole's upstream (resolving from the root nameservers down) keeps DNS queries fully internal except for the unavoidable iterative lookups.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">CVE matching</div>
+      <div>
+        <h4>Vendor:product matching is useless. Range-aware version matching is essential.</h4>
+        <p>Naïve matching produced <strong>10,573 host_cve rows</strong> — every detected service triggered nearly every CVE for that vendor. Replacing it with proper <code>cpe_matches</code> walking (parse port version, check each CVE's <code>versionStartIncluding/Excluding</code> + <code>versionEndIncluding/Excluding</code>) collapsed the result to <strong>47 actionable rows</strong>. The Expose page went from "wall of red" to a useful triage list.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Threat-intel</div>
+      <div>
+        <h4>URLhaus needs an allowlist or it will cry wolf forever</h4>
+        <p>URLhaus catalogs malware-hosting URLs at the <em>domain</em> level — so any domain that hosts user content (GitHub, Drive, Dropbox, Salesforce, googleusercontent, etc.) triggers constantly. A 55-domain default suffix-allowlist (overridable via env var) drops false positives to zero without losing real signal.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Tailnet UX</div>
+      <div>
+        <h4>Sub-path-hostile apps get a tsnet sidecar, not a Caddy sub-path</h4>
+        <p>Some apps hard-code asset URLs to <code>/assets/...</code> and break under reverse-proxy sub-paths. The right pattern: run an official Tailscale sidecar container, share the network namespace via <code>network_mode: "service:&lt;sidecar&gt;"</code>, and publish the app over HTTPS at its own tailnet hostname using <code>TS_SERVE_CONFIG</code>. Reusable auth keys tagged at generation time so the ACL accepts the new node automatically.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Backup</div>
+      <div>
+        <h4>"On-host backup" isn't a backup</h4>
+        <p>Nightly <code>pg_dump</code>s on the same Pi protect you from a corrupted DB but not a dead SD card or a stolen Pi. Phase 5.F adds an <code>age</code>-encrypted off-host replica that lands in iCloud (so it propagates to every Apple device automatically). <em>Gotcha:</em> macOS TCC blocks rsync writes to iCloud Drive by default; you must grant Full Disk Access to <em>both</em> the rsync binary <em>and</em> the shell that invokes it via System Settings — the system TCC database is SIP-locked and can't be scripted from SSH.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Integrity</div>
+      <div>
+        <h4>Untested backups aren't backups either</h4>
+        <p>Monthly cron restores the newest <code>pg_dump</code> into a throwaway DB on the live Postgres, asserts row counts on sentinel tables, drops the DB, emits a status metric. Twelve seconds, fully automated. The first run validated 100,588 CVEs and 69 devices restored cleanly.</p>
+      </div>
+    </div>
+
+    <div class="lesson">
+      <div class="label">Dashboards</div>
+      <div>
+        <h4>Provisioned alerts have rules of their own</h4>
+        <p>Grafana 11.4 rejects <code>execErrState: NoData</code>; use <code>OK</code>. Provisioned config files have to be in the <em>actually-mounted</em> dashboard provisioning directory, not the path that "looks right" in the repo. Lost an hour to that one — cost-of-doing-business, but documented now in the runbook.</p>
+      </div>
+    </div>
+
+    <div class="callout callout-warn">
+      <strong>One unfixed item:</strong> the consumer router unconditionally proxies all DNS queries through itself before forwarding to Pi-hole. Adblocking still works perfectly network-wide, but Pi-hole sees every query as coming from the router IP — meaning per-device DNS visibility is currently <em>not</em> available without moving DHCP off the router and onto the Pi (parked, not done; Pi-hole has a built-in DHCP server when ready).
+    </div>
+  </section>
+
+  <!-- DAY-TO-DAY -->
+  <section>
+    <h2><span class="num">07</span>What it lets you do, day-to-day</h2>
+    <table>
+      <thead><tr><th>Question you can now answer</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>"What's that new device on my network?"</td><td>Devices page → click any unfamiliar node</td></tr>
+        <tr><td>"Are ads being blocked tonight?"</td><td>Overview page → block-rate stat</td></tr>
+        <tr><td>"Is my internet broken, or is it the SaaS that's down?"</td><td>Health page → service uptime grid (separates "your network" from "external")</td></tr>
+        <tr><td>"What if my smart speaker gets compromised?"</td><td>Expose page → exact open ports, CVE matches, plain-English action cards</td></tr>
+        <tr><td>"Why is video streaming slow tonight?"</td><td>Health page → WAN throughput + service response times</td></tr>
+        <tr><td>"Did anyone in the household visit a phishing domain today?"</td><td>Security dashboard → DNS threat-intel findings</td></tr>
+        <tr><td>"Which device is the bandwidth hog overnight?"</td><td>Health page WAN chart + Pi-hole top-queries</td></tr>
+        <tr><td>"Was the backup successful last night?"</td><td>Stack Health dashboard → backup freshness panel</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- NEXT -->
+  <section id="next">
+    <h2><span class="num">08</span>What's next</h2>
+    <p class="lede">Roughly ordered by impact-per-effort.</p>
+
+    <h3>🔥 Doable this weekend</h3>
+    <ul>
+      <li><strong>UPS for the Pi (~$30).</strong> Eliminates the "power blip kills the network" failure mode. CasaOS detects a CyberPower 425VA automatically via NUT.</li>
+      <li><strong>Per-device DNS visibility.</strong> Move DHCP off the router and onto Pi-hole's built-in server. Trades the router's DHCP UI for full per-device DNS attribution. ~30 minutes if the operator is ready to switch.</li>
+      <li><strong>Cleanup-mode polish.</strong> Bulk-tag stale devices, mark vuln findings as acknowledged, undo state for accidental dismissals.</li>
+    </ul>
+
+    <h3>🚀 The big one: deep packet inspection (~$50, ~2 hours)</h3>
+    <p style="color:var(--fg-dim)">Add a small managed switch + USB GbE adapter, mirror the WAN port to the Pi's USB Ethernet, activate Suricata (intrusion detection) + Zeek (per-flow metadata) + ntopng (DPI). Suddenly: real per-device bandwidth, JA3/JA4 fingerprints for IoT devices, geo-IP traffic maps, malicious-pattern detection beyond just bad domains. The architecture is already designed to slot it in.</p>
+
+    <h3>🤖 AI-flavored ideas</h3>
+    <ul>
+      <li><strong>Natural-language query bar:</strong> "show me all IoT devices that talked to the internet between midnight and 4am" → translated to SQL/PromQL by an LLM call.</li>
+      <li><strong>Daily summary email:</strong> a generated paragraph each morning — "yesterday your network blocked 1,247 ads, the only unusual event was X, here's what that means."</li>
+      <li><strong>Anomaly detection:</strong> flag DNS pattern shifts (a new beacon every 30s to a domain you've never seen).</li>
+    </ul>
+
+    <h3>🌍 Network-effect features</h3>
+    <ul>
+      <li><strong>Public read-only status page</strong> for guests ("is the wifi up?").</li>
+      <li><strong>Bidirectional Home Assistant integration</strong> — expose dashboard alerts as HA notifications, or trigger HA scenes from network events.</li>
+      <li><strong>Multi-site federation</strong> — when there's a vacation house or second residence, this stack scales horizontally with a Pi + tailnet subnet route + federated Prometheus.</li>
+    </ul>
+  </section>
+
+  <hr/>
+
+  <section style="padding-top:0">
+    <h2 style="font-size:22px;margin-bottom:8px">Stack appendix</h2>
+    <div class="meta-row" style="margin-top:8px">
+      <span class="pill">Pi-hole v6</span>
+      <span class="pill">Unbound</span>
+      <span class="pill">Postgres 16</span>
+      <span class="pill">Prometheus</span>
+      <span class="pill">Loki + Promtail</span>
+      <span class="pill">Grafana 11</span>
+      <span class="pill">Uptime Kuma</span>
+      <span class="pill">Caddy</span>
+      <span class="pill">Tailscale (default-deny ACL)</span>
+      <span class="pill">Watchtower (monitor-only)</span>
+      <span class="pill">node_exporter</span>
+      <span class="pill">cAdvisor</span>
+      <span class="pill">React + Vite</span>
+      <span class="pill">Express</span>
+      <span class="pill">Python (collectors)</span>
+      <span class="pill">nmap + NIST NVD 2.0 API</span>
+      <span class="pill">URLhaus + OpenPhish</span>
+      <span class="pill">dnstwist</span>
+      <span class="pill">age (encrypted backups)</span>
+      <span class="pill">rsync + LaunchAgent (off-host)</span>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    Built and documented by Boots 🥾 · single Raspberry Pi · ~17 containers · ~1,400 lines of Python collectors · React/Vite SPA + mobile PWA · seven ADRs<br/>
+    Sensitive details (LAN topology, IPs, hostnames, keys, identifiers) intentionally redacted for public sharing.
+  </div>
+</footer>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "dark",
+    themeVariables: {
+      darkMode: true,
+      background: "#11141b",
+      primaryColor: "#1a1f2a",
+      primaryTextColor: "#e6e9ef",
+      primaryBorderColor: "#2a3142",
+      lineColor: "#3a4458",
+      secondaryColor: "#161a23",
+      tertiaryColor: "#0f131a",
+      fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif",
+      fontSize: "13px"
+    },
+    flowchart: { curve: "basis", padding: 14, nodeSpacing: 30, rankSpacing: 38, htmlLabels: true }
+  });
+</script>
+
+</body>
+</html>
